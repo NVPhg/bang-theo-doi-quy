@@ -103,6 +103,23 @@
     return { ds, cp, tien, tong, lai: tong - L.Von, congLai: cong("laiDong"), matThem: cong("matThem"), homNay: cong("homNay"), neuCat: tong - L.Von + cong("matThem"), conDung: L.Cau_dao + Math.min(0, tong - L.Von) };
   }
 
-  const api = { co, giua, loiSuat, beta, nguong, tinhSan, tinhQuy, congPhien };
+  // Rủi ro cả danh mục, cùng cách tính với quy/ro.py: tỷ trọng hôm nay nhân lợi suất từng ngày từ đầu 2024.
+  // ds: [{ ma, tien }]; gia: bảng giá điều chỉnh, dòng đầu là tên cột
+  const phanVi = (v, p) => { const s = [...v].sort((a, b) => a - b), k = (s.length - 1) * p, i = Math.floor(k); return i + 1 >= s.length ? s[i] : s[i] + (s[i + 1] - s[i]) * (k - i); };
+  const tb = v => v.reduce((s, x) => s + x, 0) / v.length;
+  function tuongQuan(a, b) { const x = tb(a), y = tb(b); let t = 0, u = 0, v = 0; a.forEach((q, i) => { t += (q - x) * (b[i] - y); u += (q - x) ** 2; v += (b[i] - y) ** 2; }); return t / Math.sqrt(u * v); }
+  function ruiRo(ds, gia, p) {
+    const vt = m => gia[0].indexOf(m), thieu = ds.filter(x => vt(x.ma) < 0).map(x => x.ma), co_ = ds.filter(x => vt(x.ma) > 0 && x.tien > 0);
+    if (!co_.length) return null;
+    const cot = [...co_.map(x => vt(x.ma)), vt("VNINDEX")], dong = gia.slice(1).filter(d => cot.every(i => co(d[i])));
+    const ls = i => dong.slice(1).map((d, j) => d[i] / dong[j][i] - 1), vni = ls(vt("VNINDEX")), tong = co_.reduce((s, x) => s + x.tien, 0);
+    const ma = co_.map(x => { const q = ls(vt(x.ma)); return { ma: x.ma, tien: x.tien, w: x.tien / tong, r: q, beta: beta(q, vni), va: Math.max(0, -phanVi(q, p) * x.tien) }; });
+    const rr = vni.map((_, i) => ma.reduce((s, x) => s + x.w * x.r[i], 0)), nguong = phanVi(rr, p), g = [1]; for (const x of rr) g.push(g.at(-1) * (1 + x));
+    const thang = g.slice(21).map((x, i) => x / g[i] - 1), cap = []; ma.forEach((a, i) => ma.slice(i + 1).forEach(b => cap.push([tuongQuan(a.r.slice(-250), b.r.slice(-250)), a.ma, b.ma])));
+    const xau = rr.map((x, i) => ({ ngay: dong[i + 1][0], x, vni: vni[i], keo: ma.reduce((a, b) => (b.w * b.r[i] < a.w * a.r[i] ? b : a)).ma })).sort((a, b) => a.x - b.x);
+    return { ma, tong, rr, n: rr.length, den: dong.at(-1)[0], thieu, beta: ma.reduce((s, x) => s + x.w * x.beta, 0), nguong, va: Math.max(0, -nguong * tong), es: -tb(rr.filter(x => x <= nguong)) * tong, vaRieng: ma.reduce((s, x) => s + x.va, 0), thangXau: Math.min(...thang), cap: cap.sort((a, b) => b[0] - a[0])[0], xau: xau.slice(0, 8) };
+  }
+
+  const api = { ruiRo, co, giua, loiSuat, beta, nguong, tinhSan, tinhQuy, congPhien };
   if (typeof module !== "undefined") module.exports = api; else goc.Tinh = api;
 })(this);

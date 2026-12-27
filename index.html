@@ -107,7 +107,7 @@ function veBanDo() {
     }).join("");
   }
 }
-const TO = [["tong-quan", "Tổng quan"], ["danh-muc", "Danh mục"], ["nguoc-dong", "Lọc ngược dòng"], ["loc-tet", "Lọc Tết"], ["loc-co-dinh", "Lọc cố định"], ["toan-san", "Toàn sàn"], ["tung-ma", "Từng mã"], ["gia-2024", "Giá từ 2024"], ["luat", "Luật"], ["so-lenh", "Sổ lệnh"], ["cach-doc", "Cách đọc"]];
+const TO = [["tong-quan", "Tổng quan"], ["danh-muc", "Danh mục"], ["rui-ro", "Rủi ro"], ["nguoc-dong", "Lọc ngược dòng"], ["loc-tet", "Lọc Tết"], ["loc-co-dinh", "Lọc cố định"], ["toan-san", "Toàn sàn"], ["tung-ma", "Từng mã"], ["gia-2024", "Giá từ 2024"], ["luat", "Luật"], ["so-lenh", "Sổ lệnh"], ["cach-doc", "Cách đọc"]];
 const LON = 50;
 let san, gia, meta, KH, L, B, Q, giaCu, S = { nguong: {}, tay: {}, tayNgay: "", chon: ["", "", "", "", ""], ma: "FPT", loc: { tim: "", gtgd: "", pe: "", p60: "", vn30: false, cam: false, bo: "" }, sap: ["hang", 1], trang: 0, khung: 742, trangGia: 0 };
 
@@ -123,6 +123,12 @@ function xetGia() {
 const chuoi = new Map();
 const cot = m => { const i = gia[0].indexOf(m); return i < 0 ? null : gia.slice(1).map(r => r[i]); };
 const betaCua = m => { if (!chuoi.has(m)) { const c = cot(m); chuoi.set(m, c ? Tinh.beta(Tinh.loiSuat(c), Tinh.loiSuat(cot("VNINDEX"))) : null); } return chuoi.get(m); };
+// Danh mục để tính rủi ro: mã đang giữ, chưa có lệnh thì dùng kế hoạch
+const gopMa = ds => Object.values(ds.reduce((o, x) => { (o[x.ma] ||= { ma: x.ma, tien: 0 }).tien += x.tien; return o; }, {}));
+const roNay = phan => gopMa(that() ? Q.ds.filter(v => v.sl > 0 && (!phan || v.phan === phan)).map(v => ({ ma: v.ma, tien: v.gt })) : phan === "active" ? [] : tinhKH().ds.map(x => ({ ma: x.ma, tien: x.sl * 100 * x.t.gia })));
+const rrNay = phan => { const ds = roNay(phan); return ds.length ? Tinh.ruiRo(ds, gia, L.p_VaR) : null; };
+const rf = () => L.Loi_suat_TP - L.Chenh_vo_no, capm = b => rf() + b * L.ERP, capmKy = b => capm(b) * L.So_ngay / 365;
+const tr2 = x => so(x / 1e6, 2) + " triệu";
 const that = () => meta.lenh.length > 0;
 // Kế hoạch mua: làm tròn tới lô 100 gần nhất, tổng quá tiền thì bớt lô rẻ nhất trước. Có lệnh thật thì không dùng nữa.
 function tinhKH() {
@@ -176,6 +182,7 @@ const VE = {
     <div class="hai"><section><h2>Quỹ</h2><dl>
       <dt>Cả quỹ</dt><dd>${so(Q.tong)} đ</dd><dt>Lãi lỗ</dt><dd>${tien(Q.lai)} đ (${pt(Q.lai / L.Von)})</dd>
       <dt>Hơn VN-Index từ 28/12<small>điểm %, so với giá đóng cửa phiên trước 28/12</small></dt><dd>${meta.ngay_gia < L.Bat_dau ? "chưa bắt đầu" : pt(Q.lai / L.Von - (V.diem / meta.nen.goc - 1))}</dd>
+      ${(k => k ? `<dt>VaR 99% một ngày<small>${that() ? "danh mục đang giữ" : "theo kế hoạch mua"}, <a href="#rui-ro">xem tờ Rủi ro</a></small></dt><dd>${tr2(k.va)}</dd><dt>Kỳ vọng CAPM ${L.So_ngay} ngày<small>beta ${so(k.beta, 2)}</small></dt><dd>${tr2(capmKy(k.beta) * k.tong)}</dd>` : "")(rrNay())}
       <dt>Quỹ có phải dừng không?<small>chỉ kết luận lúc 14:15</small></dt><dd>${dung === "CHƯA" ? "CHƯA" : pill(dung)}</dd>
       <dt>Mã phải bán<small>Phương xác nhận lúc 14:15, Quân đặt lệnh, vắng thì Hưng</small></dt><dd>${noi(co_bao("CẮT", "HẾT HẠN"))}</dd>
       <dt>Mã cần để mắt<small>gần cắt, chờ ngày bán, chưa khớp hoặc giá cũ</small></dt><dd>${noi(co_bao("GẦN CẮT", "CẮT, CHỜ NGÀY BÁN", "GIÁ CŨ", "CHƯA KHỚP"))}</dd></dl></section>
@@ -200,6 +207,21 @@ const VE = {
     ${bang([["Mã", v => lk(v.ma), "name"], ["Máy báo", v => pill(v.bao), "t"], ["Phần", v => v.phan === "co-dinh" ? "cố định" : "nhịp " + v.nhip, "t"], ["Ngành", v => e(v.nganh), "t"], ["Còn giữ (cp)", v => so(v.sl)], ["Giá mua bình quân", v => so(v.mua)], ["Giá gõ tay", v => `<input id="tay-${e(v.khoa.replace(/\W/g, "-"))}" data-tay="${e(v.ma)}" inputmode="numeric" autocomplete="off" aria-label="Giá gõ tay ${e(v.ma)}" value="${v.tay ?? ""}">`], ["Giá nay", v => v.gia === null ? "THIẾU GIÁ" : so(v.gia)], ["Hôm nay", v => nong(v.pct)], ["Giá trị (đồng)", v => so(v.gt)], ["Tỷ trọng quỹ", v => ptt(v.ty)], ["Lãi lỗ", v => nong(v.lai, .1)], ["Lãi lỗ gồm phí (đồng)", v => tien(v.laiDong)], ["Điểm cắt", v => so(v.cat)], ["Còn cách điểm cắt", v => pt(v.cach)], ["Bán được từ", v => ng(v.banTu)], ["Bán muộn nhất", v => ng(v.han)], ["Số mã cùng ngành", v => v.cungNganh > L.Toi_da_nganh ? `<b class="am">${v.cungNganh}</b>` : v.cungNganh ?? ""], ["Nếu cắt thì mất thêm (đồng)", v => v.matThem ? tien(v.matThem) : ""], ["Beta", v => so(v.beta, 2)], ["Kỳ vọng CAPM (năm)", v => ptt(v.capm)], ["Khớp hôm đó", v => v.khop ? "có" : "chưa"], ["Lãi lỗ hôm nay (đồng)", v => tien(v.homNay)]], Q.ds,
       `<tfoot>${d("Cộng", Q.cp, Q.cp / Q.tong, tien(Q.congLai), tien(Q.matThem), tien(Q.homNay))}${d("Tiền mặt", Q.tien, Q.tien / Q.tong)}${d("Cả quỹ", Q.tong, 1, tien(Q.lai))}</tfoot>`)}
     <p class="mo" style="margin-top:12px">Tự kiểm: cộng lãi lỗ từng mã ${Math.abs(Q.congLai - Q.lai) < 1 ? "bằng" : "KHÔNG bằng"} lãi lỗ cả quỹ. Kỳ vọng CAPM = lãi suất phi rủi ro + beta × phần bù rủi ro, không dùng để lọc.</p>`;
+  },
+  "rui-ro"() {
+    const k = rrNay(); if (!k) return `<h1>Chưa tính được rủi ro</h1>${baoCu()}<p>Quỹ chưa giữ mã nào có lịch sử giá.</p>`;
+    const ten = that() ? "danh mục đang giữ" : `kế hoạch mua ${ng(KH.ngay)}`, er = capm(k.beta), ky = capmKy(k.beta), phan = that() ? [["Cố định", rrNay("co-dinh")], ["Active", rrNay("active")]].filter(x => x[1]) : [];
+    const d = ds => `<dl>${ds.map(x => `<dt>${x[0]}${x[2] ? `<small>${x[2]}</small>` : ""}</dt><dd>${x[1]}</dd>`).join("")}</dl>`;
+    return `<div class="mo-dau" data-h><div><h1>Cứ 100 phiên có 1 phiên lỗ hơn ${tr2(k.va)}</h1><p>VaR 99% một ngày của ${ten}: ${k.ma.length} mã, trị giá ${tr(k.tong)}.</p></div>
+      <div class="so3"><div>VaR 99%<b>${so(-k.nguong * 100, 2)}%</b>giá trị cổ phiếu</div><div>Beta<b>${so(k.beta, 2)}</b>so với VN-Index</div><div>Kỳ vọng CAPM<b>${so(er * 100, 2)}%</b>một năm</div></div></div>${baoCu()}
+    ${k.thieu.length ? `<p class="bao" data-h><b>Chưa tính ${e(k.thieu.join(", "))}</b> vì trang chưa có lịch sử giá. Số dưới đây đang thiếu phần này.</p>` : ""}
+    <h2>${so(k.n)} phiên từ đầu 2024, nếu luôn giữ đúng danh mục này</h2><p class="mo">Mỗi cột là số phiên có mức lời lỗ đó. Phần đỏ là các phiên lỗ nặng hơn VaR.</p><svg id="hist" style="height:300px" role="img" aria-label="Phân bố lợi suất ngày của danh mục, VaR 99% là ${so(k.nguong * 100, 2)}%"></svg><p class="mo" id="hist-ra" aria-live="polite">Đưa chuột hoặc chạm vào cột để xem số phiên.</p>
+    <div class="hai"><section><h2>VaR cả danh mục</h2>${d([["VaR 99% một ngày", tr2(k.va), "mức lỗ chỉ bị vượt khoảng 1 trong 100 phiên"], ["Khi vượt VaR, lỗ trung bình", tr2(k.es), "expected shortfall"], ["Cộng VaR riêng từng mã", tr2(k.vaRieng)], ["Nhờ chia nhiều mã, bớt được", ptt(1 - k.va / k.vaRieng, 0)], ["21 phiên tệ nhất từ 2024", `${pt(k.thangXau)} (${tr(k.thangXau * k.tong)})`], ["Nếu VN-Index giảm 5%", tr(-k.beta * .05 * k.tong), "ước bằng beta"], ...(k.cap ? [["Hai mã đi cùng nhau nhất", `${k.cap[1]} và ${k.cap[2]}, ${so(k.cap[0], 2)}`, "tương quan 250 phiên gần nhất"]] : []), ...(that() ? [["Lãi lỗ hôm nay", `${tien(Q.homNay)} đ`, Q.homNay < -k.va ? "đã lỗ hơn VaR" : "chưa vượt VaR"]] : [])])}</section>
+    <section><h2>CAPM cả danh mục</h2>${d([["Lãi suất phi rủi ro", ptt(rf(), 2), `trái phiếu 10 năm ${ptt(L.Loi_suat_TP, 2)} trừ phần bù vỡ nợ ${ptt(L.Chenh_vo_no, 2)}`], ["Beta danh mục", so(k.beta, 2), "trung bình beta từng mã theo tỷ trọng"], ["Phần bù rủi ro thị trường", ptt(L.ERP, 2)], ["Kỳ vọng một năm", ptt(er, 2), `${ptt(rf(), 2)} + ${so(k.beta, 2)} × ${ptt(L.ERP, 2)}`], [`Kỳ vọng ${L.So_ngay} ngày`, `${ptt(ky, 2)} (${tr2(ky * k.tong)})`, "28/12 tới 28/1"], ["Thị trường kỳ vọng một năm", ptt(capm(1), 2), "beta bằng 1"]])}</section></div>
+    ${phan.length > 1 ? `<h2>Cố định và active</h2>${bang([["Phần", x => x[0], "name"], ["Trị giá (triệu)", x => so(x[1].tong / 1e6, 1)], ["Beta", x => so(x[1].beta, 2)], ["CAPM/năm", x => ptt(capm(x[1].beta), 2)], ["VaR 99% (triệu)", x => so(x[1].va / 1e6, 2)], ["VaR (%)", x => so(-x[1].nguong * 100, 2)]], [...phan, ["Cả danh mục", k]])}` : ""}
+    <h2>Từng mã</h2>${bang([["Mã", x => lk(x.ma), "name"], ["Trị giá (triệu)", x => so(x.tien / 1e6, 1)], ["Tỷ trọng", x => ptt(x.w)], ["Beta", x => so(x.beta, 2)], ["CAPM/năm", x => ptt(capm(x.beta), 2)], [`CAPM ${L.So_ngay} ngày (triệu)`, x => so(capmKy(x.beta) * x.tien / 1e6, 2)], ["VaR riêng (triệu)", x => so(x.va / 1e6, 2)]], k.ma, `<tfoot><tr><td class="name">Cả danh mục</td><td>${so(k.tong / 1e6, 1)}</td><td>100%</td><td>${so(k.beta, 2)}</td><td>${ptt(er, 2)}</td><td>${so(ky * k.tong / 1e6, 2)}</td><td>${so(k.va / 1e6, 2)}</td></tr></tfoot>`)}
+    <h2>8 phiên xấu nhất</h2><p class="mo">Danh mục này nếu giữ trong những ngày đó thì lỗ chừng này.</p>${bang([["Ngày", x => ngd(x.ngay), "name"], ["Danh mục", x => pt(x.x, 2)], ["Lỗ (triệu)", x => so(x.x * k.tong / 1e6, 1)], ["VN-Index", x => pt(x.vni, 2)], ["Mã kéo xuống nhiều nhất", x => lk(x.keo)]], k.xau)}
+    <h2>Đọc số này thế nào</h2><p>VaR chỉ biết những gì đã xảy ra từ đầu 2024, ngày tệ hơn vẫn có thể tới. Nó giả định bán được ngay, còn phần cố định bị khóa tới 28/1. CAPM là mức bù cho rủi ro thị trường, không phải dự báo giá.</p><p class="mo">Tiền mặt không tính vào. Giá điều chỉnh tới ${ngd(k.den)}, tiền từng mã theo giá nay. Cách tính giống lệnh thử rổ của nhóm.</p>`;
   },
   "nguoc-dong"() {
     return `<h1>${B.nd.length} mã lớn đã rơi từ ${ptt(-L.Giam_60, 0)} sau 60 phiên</h1><p data-h>Cho nhịp 2 (mua 6/1) và nhịp 3 (mua 13/1). Bộ lọc đang <b>${B.mo ? "MỞ" : "ĐÓNG"}</b>. Rơi mạnh nhưng ngành cấm: ${noi(B.nd_cam)}.</p>${canhLoc}${thuBao()}
@@ -258,7 +280,7 @@ const VE = {
     <div class="hai"><section><h2>Máy báo gì ở tờ Danh mục</h2><dl>${[["ổn", "chưa gần điểm cắt"], ["GẦN CẮT", "còn cách điểm cắt không quá 2%"], ["CẮT", "đã lỗ 7% so với giá mua và được phép bán"], ["CẮT, CHỜ NGÀY BÁN", "đã lỗ 7% nhưng chưa đủ 2 phiên để bán"], ["HẾT HẠN", "tới ngày bán muộn nhất của nhịp"], ["GIÁ CŨ", "không có giá mới nên máy không kết luận"], ["CHƯA KHỚP", "hôm đó mã chưa có lệnh khớp, giá đang là giá tham chiếu"], ["không được bán", "mã thuộc phần cố định"], ["đã bán", "không còn giữ cổ phiếu nào"]].map(x => `<dt>${x[1]}</dt><dd>${pill(x[0])}</dd>`).join("")}</dl></section>
     <section><h2>Vài cột dễ nhầm</h2><p><b>Tiền ròng / vốn:</b> số dương là nhiều tiền hơn nợ, số âm là đang nợ ròng.</p><p><b>Mới vào:</b> mã vừa đạt luật nhờ giá hôm đó, có thể rớt ra trước giờ đóng cửa.</p><p><b>Cần để ý:</b> hàng chu kỳ hoặc lãi tăng đột biến, P/E thấp có thể đánh lừa.</p><p><b>Điểm cắt:</b> giá mua bình quân trừ 7%.</p>
     <h2>Khác file Excel của Hưng ở đâu</h2><p>Phép tính giữ nguyên. ${SONG ? "Trong phiên, trang tự lấy giá: mã đang giữ mỗi phút, cả sàn và sổ lệnh thật mỗi 5 phút. Khối ngoại hôm nay chỉ có sau phiên. Tiền khớp trong phiên là số ước theo từng phút." : "Trang không tự lấy giá mỗi phút như Excel, chỉ mới tới lúc ghi ở tờ Tổng quan."} Có thêm báo CHƯA KHỚP và cảnh báo khi một ngành quá 2 mã. Người đặt lệnh ghi theo luật mới: Quân, vắng thì Hưng.</p></section></div>
-    <h2>Giới hạn</h2><p>Giá và số nền từ SSI và VNDirect, không phải nguồn chính thức của sàn. Không có HNX và UPCOM. Phần VaR và rủi ro cả rổ không nằm trong model này.</p>`;
+    <h2>Giới hạn</h2><p>Giá và số nền từ SSI và VNDirect, không phải nguồn chính thức của sàn. Không có HNX và UPCOM. VaR và CAPM cả danh mục ở tờ Rủi ro là phần thêm vào, tính theo cách của nhóm, không có trong file của Hưng.</p>`;
   }
 };
 // Dải giá trong ngày: từ sàn, qua tham chiếu, tới trần
@@ -301,13 +323,24 @@ function veBieuDo() {
   const moc = [0, .5, 1].map(t => Math.round(t * (N.length - 1)));
   s.innerHTML = g.join("") + moc.map((i, j) => `<text x="${X(i)}" y="${H - 6}" text-anchor="${["start", "middle", "end"][j]}">${ngd(N[i])}</text>`).join("") + `<path d="${p(a)}L${X(N.length - 1)} ${H - 32}L${X(d)} ${H - 32}Z" fill="var(--tim2)" opacity=".12"/><path d="${p(v)}" fill="none" stroke="var(--mo)" stroke-width="1.5"/><path d="${p(a)}" fill="none" stroke="var(--tim2)" stroke-width="2.5"/><text x="${W - 84}" y="${ya + 4}" style="fill:var(--tim2);font-weight:700">${e(m)} ${so(a.at(-1))}</text><text x="${W - 84}" y="${yv + 4}">VNI ${so(v.at(-1))}</text>`;
 }
+// Phân bố lợi suất ngày; mép cột canh đúng VaR để phần đỏ là đúng các phiên vượt
+function veHist() {
+  const s = $("hist"); if (!s || !s.clientWidth) return; const k = rrNay(), W = s.clientWidth, H = s.clientHeight, b = .005, lo = Math.min(...k.rr), hi = Math.max(...k.rr);
+  const dau = k.nguong - Math.ceil((k.nguong - lo) / b) * b, n = Math.floor((hi - dau) / b) + 1, dem = Array(n).fill(0); for (const x of k.rr) dem[Math.min(n - 1, x <= k.nguong ? Math.min(Math.floor((x - dau) / b), Math.round((k.nguong - dau) / b) - 1) : Math.max(Math.floor((x - dau) / b), Math.round((k.nguong - dau) / b)))]++;
+  const max = Math.max(...dem), X = v => 8 + (W - 16) * (v - dau) / (n * b), Y = c => 34 + (H - 64) * (1 - c / max), day = H - 30, xv = X(k.nguong), rong = X(dau + b) - X(dau) - 2, buoc = W < 500 ? .02 : .01;
+  let q = `<line x1="8" x2="${W - 8}" y1="${day}" y2="${day}" stroke="var(--mo)"/>`;
+  for (let t = Math.ceil(dau / buoc) * buoc; t <= dau + n * b; t += buoc) q += `<text x="${Math.max(18, Math.min(W - 18, X(t)))}" y="${H - 10}" text-anchor="middle">${Math.abs(t) < 1e-9 ? 0 : so(t * 100, 0, 1)}%</text>`;
+  dem.forEach((c, i) => { const v = dau + i * b, x = X(v) + 1, h = c ? Math.max(3, day - Y(c)) : 0, do_ = v + b / 2 < k.nguong, g = Math.min(4, rong / 2, h); q += (c ? `<path d="M${x} ${day}v${-(h - g)}q0 ${-g} ${g} ${-g}h${rong - 2 * g}q${g} 0 ${g} ${g}v${h - g}z" fill="var(--${do_ ? "do" : "tim2"})"/>` : "") + `<rect x="${x - 1}" y="20" width="${rong + 2}" height="${day - 20}" fill="transparent" data-tip="${so(c)} phiên có mức từ ${so(v * 100, 1, 1)}% tới ${so((v + b) * 100, 1, 1)}%, tức ${so(v * k.tong / 1e6, 1, 1)} tới ${so((v + b) * k.tong / 1e6, 1, 1)} triệu"/>`; });
+  s.innerHTML = q + `<line x1="${xv}" x2="${xv}" y1="12" y2="${day}" stroke="var(--ink)" stroke-width="2" pointer-events="none"/><text x="${xv - 8}" y="22" text-anchor="end" style="fill:var(--ink);font-weight:600">VaR ${so(k.nguong * 100, 2)}%</text>`;
+}
+for (const s of ["pointerover", "pointerdown"]) document.addEventListener(s, v => { const t = v.target.dataset?.tip; if (t) $("hist-ra").textContent = t; });
 const toNay = () => { const h = location.hash.slice(1); if (/^ma-[a-z0-9]+$/.test(h)) return "tung-ma"; return TO.some(t => t[0] === h) ? h : "tong-quan"; };
 function ve(giu) {
   const h = location.hash.slice(1); if (/^ma-[a-z0-9]+$/.test(h)) S.ma = h.slice(3).toUpperCase();
   tinh(); const t = toNay();
   $("nav").innerHTML = TO.map(x => `<a href="#${x[0]}"${x[0] === t ? ' aria-current="page"' : ""}>${x[1]}</a>`).join("");
   const cuon = giu ? [...document.querySelectorAll(".scroll")].map(x => x.scrollLeft) : [];
-  $("main").innerHTML = VE[t](); $("main").querySelector("h1,.mo-dau").insertAdjacentHTML("afterend", baoSong()); document.querySelectorAll(".scroll").forEach((x, i) => { if (cuon[i]) x.scrollLeft = cuon[i]; }); $("hero").replaceChildren(...$("main").querySelectorAll(":scope>h1,:scope>[data-h]")); veBanDo(); veBieuDo();
+  $("main").innerHTML = VE[t](); $("main").querySelector("h1,.mo-dau").insertAdjacentHTML("afterend", baoSong()); document.querySelectorAll(".scroll").forEach((x, i) => { if (cuon[i]) x.scrollLeft = cuon[i]; }); $("hero").replaceChildren(...$("main").querySelectorAll(":scope>h1,:scope>[data-h]")); veBanDo(); veBieuDo(); veHist();
   if (!giu) { const c = $("nav").querySelector("[aria-current]"); $("nav").scrollLeft = c.offsetLeft - 60; scrollTo(0, 0); }
   $("chan").textContent = `Giá ${ngd(meta.ngay_gia)}, số lấy lúc ${meta.lay_luc.slice(11, 16)} ngày ${ngd(meta.lay_luc)}. Nguồn: SSI, VNDirect, GitHub của nhóm. Model gốc: Hưng. Bài mô phỏng của nhóm sinh viên, không phải tín hiệu mua hay lời khuyên cho tiền thật.`;
 }
@@ -331,7 +364,7 @@ document.addEventListener("click", v => {
   else if (b.id === "xoa-loc") { S.loc = { tim: "", gtgd: "", pe: "", p60: "", vn30: false, cam: false, bo: "" }; S.trang = 0; ve(true); }
 });
 addEventListener("hashchange", () => ve());
-new ResizeObserver(() => { veBanDo(); veBieuDo(); }).observe($("main"));
+new ResizeObserver(() => { veBanDo(); veBieuDo(); veHist(); }).observe($("main"));
 
 // Đang gõ dở thì đợi gõ xong mới vẽ lại
 const dangGo = () => /INPUT|SELECT/.test(document.activeElement?.tagName) && document.activeElement.type !== "checkbox";
