@@ -129,12 +129,10 @@ function tinhKH() {
   const ds = KH.ds.filter(x => B.theo[x.ma]).map(x => { const t = B.theo[x.ma], lo = t.gia * 100 * (1 + KH.phi); return { ma: x.ma, t, muon: x.tien, lo, sl: Math.max(1, Math.round(x.tien / lo)) }; });
   const tong = () => ds.reduce((s, x) => s + x.sl * x.lo, 0);
   while (tong() > KH.tong) { const c = ds.filter(x => x.sl > 1).sort((a, b) => (b.sl * b.lo > b.muon) - (a.sl * a.lo > a.muon) || a.lo - b.lo)[0]; if (!c) break; c.sl--; }
-  const [it, nhieu] = meta.co_dinh_ma;
-  for (const x of ds) { x.chi = x.sl * x.lo; x.luat = x.muon > nhieu ? `quá ${so((x.muon - nhieu) / 1e6)} triệu` : x.muon < it ? `thiếu ${so((it - x.muon) / 1e6)} triệu` : ""; }
-  return { ds, chi: tong(), sai: ds.filter(x => x.luat) };
+  for (const x of ds) x.chi = x.sl * x.lo;
+  return { ds, chi: tong() };
 }
-const hinhKH = () => { const k = tinhKH(); return `<h2 data-h style="margin-top:26px">Kế hoạch mua ${ng(KH.ngay)}: ${k.ds.length} mã cố định, ${so(KH.tong / 1e6)} triệu</h2><div class="ban-do nho" id="bd-kh" data-h></div>${baoKH(k)}`; };
-const baoKH = k => k.sai.length ? `<p class="bao" data-h><b>Kế hoạch đang trái luật nhóm:</b> mỗi mã cố định từ ${so(meta.co_dinh_ma[0] / 1e6)} tới ${so(meta.co_dinh_ma[1] / 1e6)} triệu. ${k.sai.map(x => `${x.ma} ${so(x.muon / 1e6)} triệu, ${x.luat}`).join("; ")}.</p>` : "";
+const hinhKH = () => { const k = tinhKH(); return `<h2 data-h style="margin-top:26px">Kế hoạch mua ${ng(KH.ngay)}: ${k.ds.length} mã cố định, ${so(KH.tong / 1e6)} triệu</h2><div class="ban-do nho" id="bd-kh" data-h></div>`; };
 const dangThu = () => Object.values(S.nguong).some(co);
 function tinh() {
   L = Tinh.nguong(meta.luat, S.nguong); giaCu = xetGia(); B = Tinh.tinhSan(san, meta, L);
@@ -190,12 +188,11 @@ const VE = {
     if (!that()) {
       const k = tinhKH(), nh = {}; for (const x of k.ds) (nh[x.t.n.nganh] ||= []).push(x.ma);
       const day = Object.entries(nh).filter(x => x[1].length >= L.Toi_da_nganh);
-      return `<h1>Kế hoạch mua ${ng(KH.ngay)}: ${k.ds.length} mã cố định</h1>${baoCu()}${baoThu()}${baoKH(k)}<div class="ban-do nho" id="bd-kh"></div><p class="mo" style="margin-top:10px">Ô càng to thì mã đó được chia càng nhiều tiền. Màu là mức tăng giảm trong phiên ${ng(meta.ngay_gia)}.</p>
-      ${bang([["Mã", x => lk(x.ma), "name"], ["Ngành", x => e(x.t.n.nganh), "t"], ["Muốn mua (triệu)", x => so(x.muon / 1e6)], ["So với luật", x => x.luat ? `<span class="p c">${x.luat}</span>` : '<span class="p o">đúng</span>', "t"], ["Giá nay", x => so(x.t.gia)], ["Hôm nay", x => nong(x.t.pct)], ["Số cổ phiếu", x => so(x.sl * 100)], ["Tiền cần, gồm phí (đồng)", x => so(x.chi)], ["Tỷ trọng quỹ", x => ptt(x.chi / L.Von)], ["Beta", x => so(betaCua(x.ma), 2)]], k.ds, `<tfoot><tr><td class="name">Cộng</td><td></td><td>${so(k.ds.reduce((s, x) => s + x.muon, 0) / 1e6)}</td><td colspan="4"></td><td>${so(k.chi)}</td><td>${ptt(k.chi / L.Von)}</td><td></td></tr></tfoot>`)}
+      return `<h1>Kế hoạch mua ${ng(KH.ngay)}: ${k.ds.length} mã cố định</h1>${baoCu()}${baoThu()}<div class="ban-do nho" id="bd-kh"></div><p class="mo" style="margin-top:10px">Ô càng to thì mã đó được chia càng nhiều tiền. Màu là mức tăng giảm trong phiên ${ng(meta.ngay_gia)}.</p>
+      ${bang([["Mã", x => lk(x.ma), "name"], ["Ngành", x => e(x.t.n.nganh), "t"], ["Muốn mua (triệu)", x => so(x.muon / 1e6)], ["Giá nay", x => so(x.t.gia)], ["Hôm nay", x => nong(x.t.pct)], ["Số cổ phiếu", x => so(x.sl * 100)], ["Tiền cần, gồm phí (đồng)", x => so(x.chi)], ["Tỷ trọng quỹ", x => ptt(x.chi / L.Von)], ["Beta", x => so(betaCua(x.ma), 2)]], k.ds, `<tfoot><tr><td class="name">Cộng</td><td></td><td>${so(k.ds.reduce((s, x) => s + x.muon, 0) / 1e6)}</td><td colspan="3"></td><td>${so(k.chi)}</td><td>${ptt(k.chi / L.Von)}</td><td></td></tr></tfoot>`)}
       <p class="mo" style="margin-top:12px">Số cổ phiếu làm tròn theo lô 100 và tính lại theo giá nay, tổng không quá ${so(KH.tong / 1e6)} triệu gồm phí. Đây là ước tính, khối lượng đặt thật do nhóm chốt.${day.length ? ` ${day.map(x => `${e(x[0])} đã đủ ${x[1].length} mã (${x[1].join(", ")})`).join("; ")}, phần active không được mua thêm ngành này.` : ""}</p>`;
     }
-    const [it, nhieu] = meta.co_dinh_ma, sai = [];
-    for (const v of Q.ds) if (v.phan === "co-dinh" && (v.tienMua < it || v.tienMua > nhieu * 1.01)) sai.push(`${v.ma} ${tr(v.tienMua)}, luật mỗi mã cố định ${so(it / 1e6)} tới ${so(nhieu / 1e6)} triệu`);
+    const sai = [];
     for (const n of new Set(Q.ds.filter(v => v.cungNganh > L.Toi_da_nganh).map(v => v.nganh))) sai.push(`${n} có ${Q.ds.find(v => v.nganh === n).cungNganh} mã, luật tối đa ${L.Toi_da_nganh}`);
     const d = (a, g, k, m, s, h) => `<tr><td class="name">${a}</td><td colspan="8"></td><td>${so(g)}</td><td>${ptt(k)}</td><td></td><td>${m ?? ""}</td><td colspan="5"></td><td>${s ?? ""}</td><td colspan="3"></td><td>${h ?? ""}</td></tr>`;
     return `<h1>Danh mục: lãi lỗ và điểm cắt từng mã</h1>${baoCu()}${baoThu()}<div class="ban-do nho" id="bd-quy"></div><p class="mo" style="margin-top:10px">Ô càng to thì mã đó chiếm càng nhiều tiền. Màu là mức tăng giảm trong phiên ${ng(meta.ngay_gia)}.</p>${sai.length ? `<p class="bao"><b>Danh mục đang trái luật nhóm:</b> ${e(sai.join("; "))}.</p>` : ""}
@@ -260,7 +257,7 @@ const VE = {
     return `<h1>Cách đọc bảng</h1><p data-h>14:15 mỗi phiên là lúc xét cắt lỗ, một lần duy nhất. Kết luận chính thức lấy từ lệnh kiểm tra rủi ro của nhóm, trang này để đối chiếu.</p>
     <div class="hai"><section><h2>Máy báo gì ở tờ Danh mục</h2><dl>${[["ổn", "chưa gần điểm cắt"], ["GẦN CẮT", "còn cách điểm cắt không quá 2%"], ["CẮT", "đã lỗ 7% so với giá mua và được phép bán"], ["CẮT, CHỜ NGÀY BÁN", "đã lỗ 7% nhưng chưa đủ 2 phiên để bán"], ["HẾT HẠN", "tới ngày bán muộn nhất của nhịp"], ["GIÁ CŨ", "không có giá mới nên máy không kết luận"], ["CHƯA KHỚP", "hôm đó mã chưa có lệnh khớp, giá đang là giá tham chiếu"], ["không được bán", "mã thuộc phần cố định"], ["đã bán", "không còn giữ cổ phiếu nào"]].map(x => `<dt>${x[1]}</dt><dd>${pill(x[0])}</dd>`).join("")}</dl></section>
     <section><h2>Vài cột dễ nhầm</h2><p><b>Tiền ròng / vốn:</b> số dương là nhiều tiền hơn nợ, số âm là đang nợ ròng.</p><p><b>Mới vào:</b> mã vừa đạt luật nhờ giá hôm đó, có thể rớt ra trước giờ đóng cửa.</p><p><b>Cần để ý:</b> hàng chu kỳ hoặc lãi tăng đột biến, P/E thấp có thể đánh lừa.</p><p><b>Điểm cắt:</b> giá mua bình quân trừ 7%.</p>
-    <h2>Khác file Excel của Hưng ở đâu</h2><p>Phép tính giữ nguyên. ${SONG ? "Trong phiên, trang tự lấy giá: mã đang giữ mỗi phút, cả sàn và sổ lệnh thật mỗi 5 phút. Khối ngoại hôm nay chỉ có sau phiên. Tiền khớp trong phiên là số ước theo từng phút." : "Trang không tự lấy giá mỗi phút như Excel, chỉ mới tới lúc ghi ở tờ Tổng quan."} Có thêm báo CHƯA KHỚP và cảnh báo khi rổ trái luật. Người đặt lệnh ghi theo luật mới: Quân, vắng thì Hưng.</p></section></div>
+    <h2>Khác file Excel của Hưng ở đâu</h2><p>Phép tính giữ nguyên. ${SONG ? "Trong phiên, trang tự lấy giá: mã đang giữ mỗi phút, cả sàn và sổ lệnh thật mỗi 5 phút. Khối ngoại hôm nay chỉ có sau phiên. Tiền khớp trong phiên là số ước theo từng phút." : "Trang không tự lấy giá mỗi phút như Excel, chỉ mới tới lúc ghi ở tờ Tổng quan."} Có thêm báo CHƯA KHỚP và cảnh báo khi một ngành quá 2 mã. Người đặt lệnh ghi theo luật mới: Quân, vắng thì Hưng.</p></section></div>
     <h2>Giới hạn</h2><p>Giá và số nền từ SSI và VNDirect, không phải nguồn chính thức của sàn. Không có HNX và UPCOM. Phần VaR và rủi ro cả rổ không nằm trong model này.</p>`;
   }
 };
