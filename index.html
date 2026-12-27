@@ -98,6 +98,7 @@ function veBanDo() {
   for (const el of document.querySelectorAll(".ban-do")) {
     const W = el.clientWidth, H = el.clientHeight; if (!W || el.dataset.w == W) continue; el.dataset.w = W;
     const o = (r, t, x, phu) => { const [n, c] = MAU[mauO(t, x)], w = r.w - 2, h = r.h - 2, to = Math.max(13, Math.min(26, w / 4.2, h / 2.6)), chat = w < 48 || h < 28 ? "padding:2px 3px;" : ""; return `<a href="#ma-${e(t.ma.toLowerCase())}" title="${e(t.ma)}: ${so(x * 100, 1, 1)}%, ${phu}" style="left:${r.x}px;top:${r.y}px;width:${w}px;height:${h}px;${chat}background:${n};color:${c}">${w > 36 && h > 18 ? `<b style="font-size:${to}px">${e(t.ma)}</b>` : ""}${w > 56 && h > to * 1.2 + 28 ? so(x * 100, 1, 1) + "%" : ""}${w > 110 && h > 110 ? `<br>${phu}` : ""}</a>`; };
+    if (el.id === "bd-kh") { el.innerHTML = xep(tinhKH().ds.map(x => ({ v: x.muon, x })), 0, 0, W, H).map(r => o(r, r.d.x.t, r.d.x.t.pct, so(r.d.x.muon / 1e6) + " triệu")).join(""); continue; }
     if (el.id === "bd-quy") { el.innerHTML = xep(Q.ds.filter(v => v.sl > 0 && B.theo[v.ma]).map(v => ({ v: v.gt, p: v })), 0, 0, W, H).map(r => o(r, B.theo[r.d.p.ma], r.d.p.pct, tr(r.d.p.gt))).join(""); continue; }
     const nhom = {}; for (const t of [...B.ds].sort((a, b) => b.gt - a.gt).slice(0, W < 600 ? 45 : 90)) (nhom[t.n.nganh] ||= []).push({ v: t.gt, t });
     el.innerHTML = xep(Object.entries(nhom).map(([ten, ds]) => ({ ten, ds, v: ds.reduce((s, d) => s + d.v, 0) })), 0, 0, W, H).map(r => {
@@ -108,7 +109,7 @@ function veBanDo() {
 }
 const TO = [["tong-quan", "Tổng quan"], ["danh-muc", "Danh mục"], ["nguoc-dong", "Lọc ngược dòng"], ["loc-tet", "Lọc Tết"], ["loc-co-dinh", "Lọc cố định"], ["toan-san", "Toàn sàn"], ["tung-ma", "Từng mã"], ["gia-2024", "Giá từ 2024"], ["luat", "Luật"], ["so-lenh", "Sổ lệnh"], ["cach-doc", "Cách đọc"]];
 const LON = 50;
-let san, gia, meta, L, B, Q, giaCu, S = { nguong: {}, tay: {}, tayNgay: "", chon: ["", "", "", "", ""], xem: "", ma: "FPT", loc: { tim: "", gtgd: "", pe: "", p60: "", vn30: false, cam: false, bo: "" }, sap: ["hang", 1], trang: 0, khung: 742, trangGia: 0 };
+let san, gia, meta, KH, L, B, Q, giaCu, S = { nguong: {}, tay: {}, tayNgay: "", chon: ["", "", "", "", ""], ma: "FPT", loc: { tim: "", gtgd: "", pe: "", p60: "", vn30: false, cam: false, bo: "" }, sap: ["hang", 1], trang: 0, khung: 742, trangGia: 0 };
 
 const nay = () => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" }).formatToParts(new Date()).map(x => [x.type, x.value])); return { ngay: `${p.year}-${p.month}-${p.day}`, gio: `${p.hour}:${p.minute}`, lam: !/Sat|Sun/.test(p.weekday) }; };
 const phut = g => +g.slice(0, 2) * 60 + +g.slice(3, 5);
@@ -122,11 +123,22 @@ function xetGia() {
 const chuoi = new Map();
 const cot = m => { const i = gia[0].indexOf(m); return i < 0 ? null : gia.slice(1).map(r => r[i]); };
 const betaCua = m => { if (!chuoi.has(m)) { const c = cot(m); chuoi.set(m, c ? Tinh.beta(Tinh.loiSuat(c), Tinh.loiSuat(cot("VNINDEX"))) : null); } return chuoi.get(m); };
-const that = () => meta.lenh.length > 0 && S.xem !== "thu";
+const that = () => meta.lenh.length > 0;
+// Kế hoạch mua: làm tròn tới lô 100 gần nhất, tổng quá tiền thì bớt lô rẻ nhất trước. Có lệnh thật thì không dùng nữa.
+function tinhKH() {
+  const ds = KH.ds.filter(x => B.theo[x.ma]).map(x => { const t = B.theo[x.ma], lo = t.gia * 100 * (1 + KH.phi); return { ma: x.ma, t, muon: x.tien, lo, sl: Math.max(1, Math.round(x.tien / lo)) }; });
+  const tong = () => ds.reduce((s, x) => s + x.sl * x.lo, 0);
+  while (tong() > KH.tong) { const c = ds.filter(x => x.sl > 1).sort((a, b) => (b.sl * b.lo > b.muon) - (a.sl * a.lo > a.muon) || a.lo - b.lo)[0]; if (!c) break; c.sl--; }
+  const [it, nhieu] = meta.co_dinh_ma;
+  for (const x of ds) { x.chi = x.sl * x.lo; x.luat = x.muon > nhieu ? `quá ${so((x.muon - nhieu) / 1e6)} triệu` : x.muon < it ? `thiếu ${so((it - x.muon) / 1e6)} triệu` : ""; }
+  return { ds, chi: tong(), sai: ds.filter(x => x.luat) };
+}
+const hinhKH = () => { const k = tinhKH(); return `<h2 data-h style="margin-top:26px">Kế hoạch mua ${ng(KH.ngay)}: ${k.ds.length} mã cố định, ${so(KH.tong / 1e6)} triệu</h2><div class="ban-do nho" id="bd-kh" data-h></div>${baoKH(k)}`; };
+const baoKH = k => k.sai.length ? `<p class="bao" data-h><b>Kế hoạch đang trái luật nhóm:</b> mỗi mã cố định từ ${so(meta.co_dinh_ma[0] / 1e6)} tới ${so(meta.co_dinh_ma[1] / 1e6)} triệu. ${k.sai.map(x => `${x.ma} ${so(x.muon / 1e6)} triệu, ${x.luat}`).join("; ")}.</p>` : "";
 const dangThu = () => Object.values(S.nguong).some(co);
 function tinh() {
   L = Tinh.nguong(meta.luat, S.nguong); giaCu = xetGia(); B = Tinh.tinhSan(san, meta, L);
-  Q = Tinh.tinhQuy(that() ? meta.lenh : meta.thu, B, betaCua, L, { tay: S.tay, giaCu, homNay: nay().ngay });
+  Q = Tinh.tinhQuy(meta.lenh, B, betaCua, L, { tay: S.tay, giaCu, homNay: nay().ngay });
 }
 const luu = () => { try { localStorage.setItem("bang-live-500", JSON.stringify({ nguong: S.nguong, tay: S.tay, tayNgay: S.tayNgay, chon: S.chon })); } catch { } };
 
@@ -134,7 +146,7 @@ const luu = () => { try { localStorage.setItem("bang-live-500", JSON.stringify({
 const bang = (c, ds, chan = "") => `<div class="scroll" tabindex="0"><table><thead><tr>${c.map(x => `<th class="${x[2] || ""}">${x[0]}</th>`).join("")}</tr></thead><tbody>${ds.map(d => `<tr>${c.map(x => `<td class="${x[2] || ""}">${x[1](d)}</td>`).join("")}</tr>`).join("") || `<tr><td class="t" colspan="${c.length}">Không có mã nào.</td></tr>`}</tbody>${chan}</table></div>`;
 const lk = m => `<a href="#ma-${e(m.toLowerCase())}">${e(m)}</a>`, ma = ["Mã", t => lk(t.ma), "name"];
 const pill = b => `<span class="p ${/^(CẮT|HẾT HẠN|DỪNG)$/.test(b) ? "x" : /CẮT|CŨ|CHƯA/.test(b) ? "c" : b === "ổn" ? "o" : ""}">${e(b)}</span>`;
-const baoThu = () => that() ? "" : `<p class="bao" data-h><b>Đang xem rổ thử, không phải mã nhóm chọn.</b> Sổ lệnh thật trên GitHub ${meta.lenh.length ? "đã có, vào tờ Sổ lệnh để chuyển." : "chưa có lệnh nào."}</p>`;
+const baoThu = () => that() ? "" : `<p data-h>Sổ lệnh thật trên GitHub chưa có lệnh nào. Quân ghi lệnh xong, trang tự chuyển sang danh mục thật.</p>`;
 // Trong claude.ai trang không được gọi ra ngoài, nên chỉ tự lấy giá khi đặt ở nơi khác
 const SONG = !window.claude, dangPhien = () => { const n = nay(); return n.lam && n.ngay !== L.Nghi && n.gio >= "09:15" && n.gio <= "15:10"; };
 let loiGia = false;
@@ -150,16 +162,16 @@ const VE = {
     const act = Q.ds.filter(v => v.cat), max = Math.max(.1, ...act.map(v => Math.abs(v.cach))), co_bao = (...b) => Q.ds.filter(v => b.includes(v.bao)).map(v => v.ma);
     const dung = giaCu ? "CHƯA BIẾT" : Q.lai <= -L.Cau_dao ? "DỪNG" : "CHƯA", V = meta.vni, n = nay();
     const ban = co_bao("CẮT", "HẾT HẠN");
-    return `<div class="mo-dau" data-h><div><h1>${that() ? "Quỹ" : "Rổ thử"} đang ${Q.lai < 0 ? "lỗ" : "lãi"} ${tr(Math.abs(Q.lai))}, còn ${tr(Q.conDung)} tới mốc dừng</h1><p>Theo giá ngày ${ngd(meta.ngay_gia)}, đã trừ phí mua.</p></div>
+    return `<div class="mo-dau" data-h><div><h1>${that() ? `Quỹ đang ${Q.lai < 0 ? "lỗ" : "lãi"} ${tr(Math.abs(Q.lai))}, còn ${tr(Q.conDung)} tới mốc dừng` : `Quỹ chưa mua mã nào, còn đủ ${so(L.Von / 1e6)} triệu`}</h1><p>Theo giá ngày ${ngd(meta.ngay_gia)}${that() ? ", đã trừ phí mua" : ""}.</p></div>
       <div class="so3"><div>Cả quỹ<b>${so(Q.tong / 1e6, 1)}</b>triệu đồng</div><div>VN-Index<b>${so(V.diem)}</b>${so((V.diem / V.tc - 1) * 100, 2, 1)}%</div><div>Phải bán<b>${giaCu ? "chưa biết" : ban.length ? noi(ban) : "không"}</b>${giaCu ? "giá đang cũ" : ban.length ? "đã tới điểm cắt" : "chưa mã nào"}</div></div></div>${baoCu()}${baoThu()}
-    <div class="thuoc" data-h role="img" aria-label="Thước đo mức lỗ: đang ${tr(Q.lai)}, nếu cắt hết active ${tr(Q.neuCat)}, mốc dừng −30 triệu, trần lỗ −50 triệu">
+    ${!that() ? hinhKH() : `<div class="thuoc" data-h role="img" aria-label="Thước đo mức lỗ: đang ${tr(Q.lai)}, nếu cắt hết active ${tr(Q.neuCat)}, mốc dừng −30 triệu, trần lỗ −50 triệu">
       <i class="nen"></i><i class="xau" style="left:${X(-L.Cau_dao)}%"></i><i class="xau2" style="left:${X(-L.Lo_toi_da)}%"></i><i class="them" style="left:${X(Math.max(Q.lai, Q.neuCat))}%;width:${Math.abs(X(Q.neuCat) - X(Q.lai))}%"></i><i class="lo" style="left:${a}%;width:${Math.abs(X(Q.lai) - X(0))}%"></i>
       <i class="v" style="left:${X(Q.neuCat)}%;top:4px;bottom:72px"></i><span style="top:0;${phai(Q.neuCat)}">Nếu cắt hết active<b>${so(Q.neuCat / 1e6, 1, 1)}</b></span>
       <i class="v" style="left:${X(Q.lai)}%;top:48px;bottom:72px"></i><span style="top:44px;${phai(Q.lai)}">Đang<b style="display:inline"> ${so(Q.lai / 1e6, 1, 1)}</b></span>
       ${[[0, "Vốn", "0"], [-L.Cau_dao, "Mốc dừng", so(-L.Cau_dao / 1e6)], [-L.Lo_toi_da, "Trần lỗ", so(-L.Lo_toi_da / 1e6)]].map(([v, t, s]) => `<i class="v" style="left:${X(v)}%;top:88px;bottom:22px"></i><span style="bottom:4px;${phai(v)}">${t}<b>${s}</b></span>`).join("")}
-    </div><p data-h>Đơn vị triệu đồng. Phần gạch chéo là lỗ thêm nếu mọi mã active cùng bị cắt, tính mỗi mã lỗ 9%.</p>
+    </div><p data-h>Đơn vị triệu đồng. Phần gạch chéo là lỗ thêm nếu mọi mã active cùng bị cắt, tính mỗi mã lỗ 9%.</p>`}
     <div class="o4"><div>Giá<b>${giaCu ? "Giá cũ" : n.ngay === meta.ngay_gia ? "Hôm nay" : "Phiên " + ng(meta.ngay_gia)}</b><small>lấy lúc ${meta.lay_luc.slice(11, 16)} ${ng(meta.lay_luc)}</small></div>
-      <div>Số nền<b>${ngd(meta.ngay_nen)}</b><small>P/E, lợi nhuận, nợ, beta</small></div><div>Sổ lệnh<b>${that() ? "Lệnh thật" : "Rổ thử"}</b><small>${that() ? meta.lenh.length : meta.thu.length} lệnh</small></div>
+      <div>Số nền<b>${ngd(meta.ngay_nen)}</b><small>P/E, lợi nhuận, nợ, beta</small></div><div>Sổ lệnh<b>${that() ? "Lệnh thật" : "Chưa có"}</b><small>${meta.lenh.length} lệnh</small></div>
       <div>Ngưỡng lọc<b>${dangThu() ? "Đang thử" : "Theo luật"}</b><small>${dangThu() ? "khác luật nhóm, xem tờ Luật" : "đúng luat.toml"}</small></div></div>
     <h2>${so(V.tang)} mã tăng, ${so(V.giam)} mã giảm trong phiên ${ng(meta.ngay_gia)}</h2><p class="mo">Ô càng to thì khớp lệnh càng nhiều tiền. Bấm vào ô để xem mã.</p><div class="ban-do" id="bd-san"></div>${chuGiai}
     <h2>Mỗi mã active còn cách điểm cắt bao xa</h2>${act.map(v => `<div class="thanh"><b>${lk(v.ma)}</b><div><i class="${v.cach <= 0 ? "x" : v.cach <= L.Gan_cat ? "g" : ""}" style="width:${Math.max(1, Math.abs(v.cach) / max * 100)}%"></i></div><span>${v.cach <= 0 ? "thủng" : "còn"} ${so(Math.abs(v.cach) * 100, 1)}% ${v.bao === "ổn" ? "" : pill(v.bao)}</span></div>`).join("") || "<p>Chưa có mã active.</p>"}
@@ -175,11 +187,18 @@ const VE = {
     <section><h2>Sóng Tết, 10 mã đầu</h2>${bang([ma, ["Hơn VN-Index", t => nong(t.hon, .15)], ["20 phiên", t => nong(t.p20, .15)], ["Hôm nay", t => nong(t.pct)]], B.tet.slice(0, 10))}</section></div>${canhLoc}`;
   },
   "danh-muc"() {
+    if (!that()) {
+      const k = tinhKH(), nh = {}; for (const x of k.ds) (nh[x.t.n.nganh] ||= []).push(x.ma);
+      const day = Object.entries(nh).filter(x => x[1].length >= L.Toi_da_nganh);
+      return `<h1>Kế hoạch mua ${ng(KH.ngay)}: ${k.ds.length} mã cố định</h1>${baoCu()}${baoThu()}${baoKH(k)}<div class="ban-do nho" id="bd-kh"></div><p class="mo" style="margin-top:10px">Ô càng to thì mã đó được chia càng nhiều tiền. Màu là mức tăng giảm trong phiên ${ng(meta.ngay_gia)}.</p>
+      ${bang([["Mã", x => lk(x.ma), "name"], ["Ngành", x => e(x.t.n.nganh), "t"], ["Muốn mua (triệu)", x => so(x.muon / 1e6)], ["So với luật", x => x.luat ? `<span class="p c">${x.luat}</span>` : '<span class="p o">đúng</span>', "t"], ["Giá nay", x => so(x.t.gia)], ["Hôm nay", x => nong(x.t.pct)], ["Số cổ phiếu", x => so(x.sl * 100)], ["Tiền cần, gồm phí (đồng)", x => so(x.chi)], ["Tỷ trọng quỹ", x => ptt(x.chi / L.Von)], ["Beta", x => so(betaCua(x.ma), 2)]], k.ds, `<tfoot><tr><td class="name">Cộng</td><td></td><td>${so(k.ds.reduce((s, x) => s + x.muon, 0) / 1e6)}</td><td colspan="4"></td><td>${so(k.chi)}</td><td>${ptt(k.chi / L.Von)}</td><td></td></tr></tfoot>`)}
+      <p class="mo" style="margin-top:12px">Số cổ phiếu làm tròn theo lô 100 và tính lại theo giá nay, tổng không quá ${so(KH.tong / 1e6)} triệu gồm phí. Đây là ước tính, khối lượng đặt thật do nhóm chốt.${day.length ? ` ${day.map(x => `${e(x[0])} đã đủ ${x[1].length} mã (${x[1].join(", ")})`).join("; ")}, phần active không được mua thêm ngành này.` : ""}</p>`;
+    }
     const [it, nhieu] = meta.co_dinh_ma, sai = [];
     for (const v of Q.ds) if (v.phan === "co-dinh" && (v.tienMua < it || v.tienMua > nhieu * 1.01)) sai.push(`${v.ma} ${tr(v.tienMua)}, luật mỗi mã cố định ${so(it / 1e6)} tới ${so(nhieu / 1e6)} triệu`);
     for (const n of new Set(Q.ds.filter(v => v.cungNganh > L.Toi_da_nganh).map(v => v.nganh))) sai.push(`${n} có ${Q.ds.find(v => v.nganh === n).cungNganh} mã, luật tối đa ${L.Toi_da_nganh}`);
     const d = (a, g, k, m, s, h) => `<tr><td class="name">${a}</td><td colspan="8"></td><td>${so(g)}</td><td>${ptt(k)}</td><td></td><td>${m ?? ""}</td><td colspan="5"></td><td>${s ?? ""}</td><td colspan="3"></td><td>${h ?? ""}</td></tr>`;
-    return `<h1>Danh mục: lãi lỗ và điểm cắt từng mã</h1>${baoCu()}${baoThu()}<div class="ban-do nho" id="bd-quy"></div><p class="mo" style="margin-top:10px">Ô càng to thì mã đó chiếm càng nhiều tiền. Màu là mức tăng giảm trong phiên ${ng(meta.ngay_gia)}.</p>${sai.length ? `<p class="bao"><b>${that() ? "Danh mục" : "Rổ thử này"} đang trái luật nhóm:</b> ${e(sai.join("; "))}.</p>` : ""}
+    return `<h1>Danh mục: lãi lỗ và điểm cắt từng mã</h1>${baoCu()}${baoThu()}<div class="ban-do nho" id="bd-quy"></div><p class="mo" style="margin-top:10px">Ô càng to thì mã đó chiếm càng nhiều tiền. Màu là mức tăng giảm trong phiên ${ng(meta.ngay_gia)}.</p>${sai.length ? `<p class="bao"><b>Danh mục đang trái luật nhóm:</b> ${e(sai.join("; "))}.</p>` : ""}
     <p class="mo">Gõ giá đọc trên bảng điện vào cột Giá gõ tay. Giá này chỉ nằm trên máy của bạn và tự xóa khi sang ngày mới.</p>
     ${bang([["Mã", v => lk(v.ma), "name"], ["Máy báo", v => pill(v.bao), "t"], ["Phần", v => v.phan === "co-dinh" ? "cố định" : "nhịp " + v.nhip, "t"], ["Ngành", v => e(v.nganh), "t"], ["Còn giữ (cp)", v => so(v.sl)], ["Giá mua bình quân", v => so(v.mua)], ["Giá gõ tay", v => `<input id="tay-${e(v.khoa.replace(/\W/g, "-"))}" data-tay="${e(v.ma)}" inputmode="numeric" autocomplete="off" aria-label="Giá gõ tay ${e(v.ma)}" value="${v.tay ?? ""}">`], ["Giá nay", v => v.gia === null ? "THIẾU GIÁ" : so(v.gia)], ["Hôm nay", v => nong(v.pct)], ["Giá trị (đồng)", v => so(v.gt)], ["Tỷ trọng quỹ", v => ptt(v.ty)], ["Lãi lỗ", v => nong(v.lai, .1)], ["Lãi lỗ gồm phí (đồng)", v => tien(v.laiDong)], ["Điểm cắt", v => so(v.cat)], ["Còn cách điểm cắt", v => pt(v.cach)], ["Bán được từ", v => ng(v.banTu)], ["Bán muộn nhất", v => ng(v.han)], ["Số mã cùng ngành", v => v.cungNganh > L.Toi_da_nganh ? `<b class="am">${v.cungNganh}</b>` : v.cungNganh ?? ""], ["Nếu cắt thì mất thêm (đồng)", v => v.matThem ? tien(v.matThem) : ""], ["Beta", v => so(v.beta, 2)], ["Kỳ vọng CAPM (năm)", v => ptt(v.capm)], ["Khớp hôm đó", v => v.khop ? "có" : "chưa"], ["Lãi lỗ hôm nay (đồng)", v => tien(v.homNay)]], Q.ds,
       `<tfoot>${d("Cộng", Q.cp, Q.cp / Q.tong, tien(Q.congLai), tien(Q.matThem), tien(Q.homNay))}${d("Tiền mặt", Q.tien, Q.tien / Q.tong)}${d("Cả quỹ", Q.tong, 1, tien(Q.lai))}</tfoot>`)}
@@ -235,7 +254,7 @@ const VE = {
   "so-lenh"() {
     const bl = ds => bang([["Mã", x => lk(x.ma), "name"], ["Ngày", x => ngd(x.ngay)], ["Phần", x => x.phan === "co-dinh" ? "cố định" : "active", "t"], ["Nhịp", x => e(x.nhip)], ["Chiều", x => e(x.chieu), "t"], ["Số lượng", x => so(+x.so_luong)], ["Giá khớp", x => so(+x.gia)], ["Phí", x => so(+x.phi)], ["Giá trị", x => so(x.so_luong * x.gia)], ["Tiền vào ra", x => tien(x.chieu === "MUA" ? -x.so_luong * x.gia - x.phi : x.so_luong * x.gia - (x.chieu === "CO-TUC" ? 0 : x.phi))], ["Lý do", x => e(x.ly_do), "d"]], ds);
     return `<h1>${meta.lenh.length ? `${meta.lenh.length} lệnh thật` : "Sổ thật chưa có lệnh nào"}</h1><p data-h>Sổ thật là <a href="https://github.com/quanmikew193/portfolio-management/blob/main/data/lenh.csv">data/lenh.csv trên GitHub</a>, sửa ở đó. Trang đọc sổ này mỗi lần cập nhật số.</p>
-    ${meta.lenh.length ? `<button id="doi-so" type="button">${that() ? "Tính theo rổ thử" : "Tính theo lệnh thật"}</button>${bl(meta.lenh)}` : ""}<h2>Rổ thử</h2><p class="mo">Mã mẫu có sẵn trong file của Hưng để bảng có số chạy, không phải mã nhóm chọn. Ngày mua ở đây chỉ là giả định.</p>${bl(meta.thu)}`;
+    ${meta.lenh.length ? bl(meta.lenh) : `<p>Kế hoạch mua nằm ở tờ <a href="#danh-muc">Danh mục</a>.</p>`}`;
   },
   "cach-doc"() {
     return `<h1>Cách đọc bảng</h1><p data-h>14:15 mỗi phiên là lúc xét cắt lỗ, một lần duy nhất. Kết luận chính thức lấy từ lệnh kiểm tra rủi ro của nhóm, trang này để đối chiếu.</p>
@@ -311,7 +330,7 @@ document.addEventListener("click", v => {
   const b = v.target.closest("button"); if (!b) return; const d = b.dataset;
   if (d.sap) { S.sap = S.sap[0] === d.sap ? [d.sap, -S.sap[1]] : [d.sap, ["ma", "nganh", "hang", "pe", "pb"].includes(d.sap) ? 1 : -1]; S.trang = 0; const x = $("san-ra").querySelector(".scroll").scrollLeft; $("san-ra").innerHTML = veSan(); $("san-ra").querySelector(".scroll").scrollLeft = x; $("san-ra").querySelector(`[data-sap=${d.sap}]`).focus({ preventScroll: true }); }
   else if (d.trang === "san") { S.trang += +d.buoc; $("san-ra").innerHTML = veSan(); } else if (d.trang === "gia") { S.trangGia += +d.buoc; $("gia-ra").innerHTML = veGia($("gia-ma").value); }
-  else if (b.id === "ve-luat") { S.nguong = {}; luu(); ve(true); } else if (b.id === "doi-so") { S.xem = that() ? "thu" : ""; ve(true); }
+  else if (b.id === "ve-luat") { S.nguong = {}; luu(); ve(true); }
   else if (b.id === "xoa-loc") { S.loc = { tim: "", gtgd: "", pe: "", p60: "", vn30: false, cam: false, bo: "" }; S.trang = 0; ve(true); }
 });
 addEventListener("hashchange", () => ve());
@@ -329,7 +348,7 @@ async function capNhat() {
     if (luc - lanSo > 290000) { lanSo = luc; try { doi = await Song.soLenh(meta); } catch (x) { console.warn("Sổ lệnh:", x.message); } }
     const sauPhien = n.lam && n.ngay !== L.Nghi && n.gio > "15:10" && n.gio <= "17:00" && chot !== n.ngay && !(meta.ngay_gia === n.ngay && !meta._song);
     if (dangPhien() || sauPhien) {
-      const ds = luc - lanSan > 290000 || sauPhien ? null : new Set([...meta.lenh, ...meta.thu].map(x => x.ma).concat(S.chon, S.ma));
+      const ds = luc - lanSan > 290000 || sauPhien ? null : new Set([...meta.lenh, ...KH.ds].map(x => x.ma).concat(S.chon, S.ma));
       try { const k = await Song.lay(san, meta, n, ds); loiGia = false; if (k.caSan) lanSan = luc; if (sauPhien) chot = n.ngay; } catch (x) { loiGia = true; console.warn("Giá:", x.message); }
       doi = true;
     }
@@ -339,7 +358,7 @@ async function capNhat() {
 async function batDau(cu) {
   try {
     const lay = async f => { const r = await fetch("data/" + f); if (!r.ok) throw Error(f + " " + r.status); return r.json(); };
-    [san, gia, [meta]] = await Promise.all(["san.json", "gia.json", "meta.json"].map(lay));
+    [san, gia, [meta], KH] = await Promise.all(["san.json", "gia.json", "meta.json", "ke-hoach.json"].map(lay));
     try { Object.assign(S, JSON.parse(localStorage.getItem("bang-live-500")) || {}); } catch { }
     if (cu && cu.loc) Object.assign(S, cu);
     if (S.tayNgay !== nay().ngay) S.tay = {};
