@@ -154,8 +154,8 @@ const baoThu = () => that() ? "" : `<p data-h>Sổ lệnh thật trên GitHub ch
 // Trong claude.ai trang không được gọi ra ngoài, nên chỉ tự lấy giá khi đặt ở nơi khác
 const SONG = !window.claude, dangPhien = () => { const n = nay(); return n.lam && n.ngay !== L.Nghi && n.gio >= "09:15" && n.gio <= "15:10"; };
 let loiGia = false;
-const baoSong = () => !SONG ? "" : `<p class="song" data-h><i class="${giaCu || loiGia ? "x" : dangPhien() ? "c" : ""}"></i><span>${dangPhien() ? (loiGia ? "Lần lấy giá vừa rồi bị lỗi, một phút nữa thử lại." : meta._song ? `Đang tự lấy giá mỗi phút. Giá lúc <b>${meta.lay_luc.slice(11, 16)}</b>.` : "Đang lấy giá trong phiên...") : `Ngoài giờ giao dịch. Giá phiên <b>${ngd(meta.ngay_gia)}</b>. Trang tự chạy từ 9:15 tới 15:10 ngày giao dịch.`}${meta.nen_cu ? " Số nền (P/E, 20 phiên, 60 phiên) đang chậm hơn một phiên." : ""}</span></p>`;
-const baoCu = () => giaCu ? `<p class="bao" data-h><b>Giá đang cũ, đừng kết luận mua bán.</b> ${SONG ? "Chưa lấy được giá mới từ VNDirect, trang sẽ tự thử lại sau một phút." : "Trang này không tự lấy giá."} Trong lúc chờ, đọc giá trên <a href="https://iboard.ssi.com.vn">bảng điện SSI</a> rồi gõ vào cột Giá gõ tay ở tờ Danh mục.</p>` : "";
+const baoSong = () => !SONG ? "" : `<p class="song" data-h><i class="${giaCu || loiGia ? "x" : dangPhien() ? "c" : ""}"></i><span>${dangPhien() ? (loiGia ? "Lần lấy giá vừa rồi bị lỗi, một phút nữa thử lại." : meta._song ? `Đang tự lấy giá mỗi phút. Giá lúc <b>${meta.lay_luc.slice(11, 16)}</b>.` : "Đang lấy giá trong phiên...") : `Ngoài giờ giao dịch. Giá đóng cửa phiên <b>${ngd(meta.ngay_gia)}</b>.${loiGia ? " Giá phiên mới hơn chưa lấy được, một phút nữa thử lại." : " Trong phiên, trang tự chạy mỗi phút."}`}${meta.nen_cu ? " Số nền (P/E, 20 phiên, 60 phiên) đang chậm hơn một phiên." : ""}</span></p>`;
+const baoCu = () => giaCu ? `<p class="bao" data-h><b>Giá đang cũ, đừng kết luận mua bán.</b> ${SONG ? (loiGia ? "Chưa lấy được giá mới từ VNDirect, trang sẽ tự thử lại sau một phút." : "Đang lấy giá mới từ VNDirect, chờ vài giây.") : "Trang này không tự lấy giá."} Trong lúc chờ, đọc giá trên <a href="https://iboard.ssi.com.vn">bảng điện SSI</a> rồi gõ vào cột Giá gõ tay ở tờ Danh mục.</p>` : "";
 const canhLoc = `<p class="mo">Danh sách để viết hồ sơ, chưa phải lựa chọn. Backtest của nhóm: cả lọc Tết và lọc ngược dòng đều thua VN-Index sau phí.</p>`;
 const noi = ds => ds.length ? ds.map(lk).join(", ") : "không có";
 
@@ -210,16 +210,17 @@ const VE = {
   },
   "rui-ro"() {
     const k = rrNay(); if (!k) return `<h1>Chưa tính được rủi ro</h1>${baoCu()}<p>Quỹ chưa giữ mã nào có lịch sử giá.</p>`;
-    const ten = that() ? "danh mục đang giữ" : `kế hoạch mua ${ng(KH.ngay)}`, er = capm(k.beta), ky = capmKy(k.beta), phan = that() ? [["Cố định", rrNay("co-dinh")], ["Active", rrNay("active")]].filter(x => x[1]) : [];
+    const ten = that() ? "danh mục đang giữ" : `kế hoạch mua ${ng(KH.ngay)}`, er = capm(k.beta), ky = capmKy(k.beta), sap = Tinh.sap(roNay(), meta.sap), tien5 = sap ? sap.tong : k.tong, phan = that() ? [["Cố định", rrNay("co-dinh")], ["Active", rrNay("active")]].filter(x => x[1]) : [];
     const d = ds => `<dl>${ds.map(x => `<dt>${x[0]}${x[2] ? `<small>${x[2]}</small>` : ""}</dt><dd>${x[1]}</dd>`).join("")}</dl>`;
     return `<div class="mo-dau" data-h><div><h1>Cứ 100 phiên có 1 phiên lỗ hơn ${tr2(k.va)}</h1><p>VaR 99% một ngày của ${ten}: ${k.ma.length} mã, trị giá ${tr(k.tong)}.</p></div>
       <div class="so3"><div>VaR 99%<b>${so(-k.nguong * 100, 2)}%</b>giá trị cổ phiếu</div><div>Beta<b>${so(k.beta, 2)}</b>so với VN-Index</div><div>Kỳ vọng CAPM<b>${so(er * 100, 2)}%</b>một năm</div></div></div>${baoCu()}
     ${k.thieu.length ? `<p class="bao" data-h><b>Chưa tính ${e(k.thieu.join(", "))}</b> vì trang chưa có lịch sử giá. Số dưới đây đang thiếu phần này.</p>` : ""}
     <h2>${so(k.n)} phiên từ đầu 2024, nếu luôn giữ đúng danh mục này</h2><p class="mo">Mỗi cột là số phiên có mức lời lỗ đó. Phần đỏ là các phiên lỗ nặng hơn VaR.</p><svg id="hist" style="height:300px" role="img" aria-label="Phân bố lợi suất ngày của danh mục, VaR 99% là ${so(k.nguong * 100, 2)}%"></svg><p class="mo" id="hist-ra" aria-live="polite">Đưa chuột hoặc chạm vào cột để xem số phiên.</p>
-    <div class="hai"><section><h2>VaR cả danh mục</h2>${d([["VaR 99% một ngày", tr2(k.va), "mức lỗ chỉ bị vượt khoảng 1 trong 100 phiên"], ["Khi vượt VaR, lỗ trung bình", tr2(k.es), "expected shortfall"], ["Cộng VaR riêng từng mã", tr2(k.vaRieng)], ["Nhờ chia nhiều mã, bớt được", ptt(1 - k.va / k.vaRieng, 0)], ["21 phiên tệ nhất từ 2024", `${pt(k.thangXau)} (${tr(k.thangXau * k.tong)})`], ["Nếu VN-Index giảm 5%", tr(-k.beta * .05 * k.tong), "ước bằng beta"], ...(k.cap ? [["Hai mã đi cùng nhau nhất", `${k.cap[1]} và ${k.cap[2]}, ${so(k.cap[0], 2)}`, "tương quan 250 phiên gần nhất"]] : []), ...(that() ? [["Lãi lỗ hôm nay, chưa trừ phí", `${tien(Q.homNay)} đ`, Q.homNay < -k.va ? "đã lỗ hơn VaR" : "chưa vượt VaR"]] : [])])}</section>
+    <div class="hai"><section><h2>VaR cả danh mục</h2>${d([["VaR 99% một ngày", tr2(k.va), "mức lỗ chỉ bị vượt khoảng 1 trong 100 phiên"], ["Khi vượt VaR, lỗ trung bình", tr2(k.es), "expected shortfall"], ["Cộng VaR riêng từng mã", tr2(k.vaRieng)], ["Nhờ chia nhiều mã, bớt được", ptt(1 - k.va / k.vaRieng, 0)], ["21 phiên tệ nhất từ 2024", `${pt(k.thangXau)} (${tr(k.thangXau * k.tong)})`], ["Nếu VN-Index giảm 5%", tr(-(sap ? sap.lan : k.beta) * .05 * tien5), sap ? `theo ${sap.n} phiên giảm từ 5% kể từ 2018; chỉ dùng beta thì ra ${tr(-k.beta * .05 * k.tong)}, quá nhẹ` : "ước bằng beta"], ...(k.cap ? [["Hai mã đi cùng nhau nhất", `${k.cap[1]} và ${k.cap[2]}, ${so(k.cap[0], 2)}`, "tương quan 250 phiên gần nhất"]] : []), ...(that() ? [["Lãi lỗ hôm nay, chưa trừ phí", `${tien(Q.homNay)} đ`, Q.homNay < -k.va ? "đã lỗ hơn VaR" : "chưa vượt VaR"]] : [])])}</section>
     <section><h2>CAPM cả danh mục</h2>${d([["Lãi suất phi rủi ro", ptt(rf(), 2), `trái phiếu 10 năm ${ptt(L.Loi_suat_TP, 2)} trừ phần bù vỡ nợ ${ptt(L.Chenh_vo_no, 2)}`], ["Beta danh mục", so(k.beta, 2), "trung bình beta từng mã theo tỷ trọng"], ["Phần bù rủi ro thị trường", ptt(L.ERP, 2)], ["Kỳ vọng một năm", ptt(er, 2), `${ptt(rf(), 2)} + ${so(k.beta, 2)} × ${ptt(L.ERP, 2)}`], [`Kỳ vọng ${L.So_ngay} ngày`, `${ptt(ky, 2)} (${tr2(ky * k.tong)})`, "28/12 tới 28/1"], ["Thị trường kỳ vọng một năm", ptt(capm(1), 2), "beta bằng 1"]])}</section></div>
     ${phan.length > 1 ? `<h2>Cố định và active</h2>${bang([["Phần", x => x[0], "name"], ["Trị giá (triệu)", x => so(x[1].tong / 1e6, 1)], ["Beta", x => so(x[1].beta, 2)], ["CAPM/năm", x => ptt(capm(x[1].beta), 2)], ["VaR 99% (triệu)", x => so(x[1].va / 1e6, 2)], ["VaR (%)", x => so(-x[1].nguong * 100, 2)]], [...phan, ["Cả danh mục", k]])}` : ""}
     <h2>Từng mã</h2>${bang([["Mã", x => lk(x.ma), "name"], ["Trị giá (triệu)", x => so(x.tien / 1e6, 1)], ["Tỷ trọng", x => ptt(x.w)], ["Beta", x => so(x.beta, 2)], ["CAPM/năm", x => ptt(capm(x.beta), 2)], [`CAPM ${L.So_ngay} ngày (triệu)`, x => so(capmKy(x.beta) * x.tien / 1e6, 2)], ["VaR riêng (triệu)", x => so(x.va / 1e6, 2)]], k.ma, `<tfoot><tr><td class="name">Cả danh mục</td><td>${so(k.tong / 1e6, 1)}</td><td>100%</td><td>${so(k.beta, 2)}</td><td>${ptt(er, 2)}</td><td>${so(ky * k.tong / 1e6, 2)}</td><td>${so(k.va / 1e6, 2)}</td></tr></tfoot>`)}
+    ${sap ? `<h2>Ngày sập: rơi ${so(sap.lan, 1)} lần VN-Index, không phải ${so(k.beta, 1)} lần</h2><p class="mo">${sap.n} phiên VN-Index giảm từ 5% kể từ 2018. Lúc hoảng loạn mã nào cũng bị bán, nên beta ngày thường tính nhẹ tay.${sap.thieu.length ? ` ${e(sap.thieu.join(", "))} chưa niêm yết ở một số phiên này, trang coi như rơi bằng VN-Index.` : ""}</p>${bang([["Ngày", x => ngd(x.ngay), "name"], ["VN-Index", x => pt(x.vni, 2)], ["Danh mục", x => pt(x.x, 2)], ["Lỗ (triệu)", x => so(x.x * sap.tong / 1e6, 1)], ["Gấp mấy lần VN-Index", x => so(x.x / x.vni, 2)]], sap.ngay)}` : ""}
     <h2>8 phiên xấu nhất</h2><p class="mo">Danh mục này nếu giữ trong những ngày đó thì lỗ chừng này.</p>${bang([["Ngày", x => ngd(x.ngay), "name"], ["Danh mục", x => pt(x.x, 2)], ["Lỗ (triệu)", x => so(x.x * k.tong / 1e6, 1)], ["VN-Index", x => pt(x.vni, 2)], ["Mã kéo xuống nhiều nhất", x => lk(x.keo)]], k.xau)}
     <h2>Đọc số này thế nào</h2><p>VaR chỉ biết những gì đã xảy ra từ đầu 2024, ngày tệ hơn vẫn có thể tới. Nó giả định bán được ngay, còn phần cố định bị khóa tới 28/1. CAPM là mức bù cho rủi ro thị trường, không phải dự báo giá.</p><p class="mo">Tiền mặt không tính vào. Giá điều chỉnh tới ${ngd(k.den)}, tiền từng mã theo giá nay. Cách tính giống lệnh thử rổ của nhóm.</p>`;
   },
@@ -279,7 +280,7 @@ const VE = {
     return `<h1>Cách đọc bảng</h1><p data-h>14:15 mỗi phiên là lúc xét cắt lỗ, một lần duy nhất. Kết luận chính thức lấy từ lệnh kiểm tra rủi ro của nhóm, trang này để đối chiếu.</p>
     <div class="hai"><section><h2>Máy báo gì ở tờ Danh mục</h2><dl>${[["ổn", "chưa gần điểm cắt"], ["GẦN CẮT", "còn cách điểm cắt không quá 2%"], ["CẮT", "đã lỗ 7% so với giá mua và được phép bán"], ["CẮT, CHỜ NGÀY BÁN", "đã lỗ 7% nhưng chưa đủ 2 phiên để bán"], ["HẾT HẠN", "tới ngày bán muộn nhất của nhịp"], ["GIÁ CŨ", "không có giá mới nên máy không kết luận"], ["CHƯA KHỚP", "hôm đó mã chưa có lệnh khớp, giá đang là giá tham chiếu"], ["không được bán", "mã thuộc phần cố định"], ["đã bán", "không còn giữ cổ phiếu nào"]].map(x => `<dt>${x[1]}</dt><dd>${pill(x[0])}</dd>`).join("")}</dl></section>
     <section><h2>Vài cột dễ nhầm</h2><p><b>Tiền ròng / vốn:</b> số dương là nhiều tiền hơn nợ, số âm là đang nợ ròng.</p><p><b>Mới vào:</b> mã vừa đạt luật nhờ giá hôm đó, có thể rớt ra trước giờ đóng cửa.</p><p><b>Cần để ý:</b> hàng chu kỳ hoặc lãi tăng đột biến, P/E thấp có thể đánh lừa.</p><p><b>Điểm cắt:</b> giá mua bình quân trừ 7%.</p>
-    <h2>Khác file Excel của Hưng ở đâu</h2><p>Phép tính giữ nguyên. ${SONG ? "Trong phiên, trang tự lấy giá: mã đang giữ mỗi phút, cả sàn và sổ lệnh thật mỗi 5 phút. Khối ngoại hôm nay chỉ có sau phiên. Tiền khớp trong phiên là số ước theo từng phút." : "Trang không tự lấy giá mỗi phút như Excel, chỉ mới tới lúc ghi ở tờ Tổng quan."} Cổ phiếu mua đúng phiên đang xem thì lãi lỗ hôm nay tính từ giá mua, Excel tính từ giá tham chiếu. Có thêm báo CHƯA KHỚP và cảnh báo khi một ngành quá 2 mã. Người đặt lệnh ghi theo luật mới: Quân, vắng thì Hưng.</p></section></div>
+    <h2>Khác file Excel của Hưng ở đâu</h2><p>Phép tính giữ nguyên. ${SONG ? "Trong phiên, trang tự lấy giá: mã đang giữ mỗi phút, cả sàn và sổ lệnh thật mỗi 5 phút. Ngoài giờ, mở lúc nào cũng lấy giá đóng cửa của phiên gần nhất, có từ khoảng 15:12. Khối ngoại hôm nay chỉ có sau phiên. Tiền khớp trong phiên là số ước theo từng phút." : "Trang không tự lấy giá mỗi phút như Excel, chỉ mới tới lúc ghi ở tờ Tổng quan."} Cổ phiếu mua đúng phiên đang xem thì lãi lỗ hôm nay tính từ giá mua, Excel tính từ giá tham chiếu. Có thêm báo CHƯA KHỚP và cảnh báo khi một ngành quá 2 mã. Người đặt lệnh ghi theo luật mới: Quân, vắng thì Hưng.</p></section></div>
     <h2>Giới hạn</h2><p>Giá và số nền từ SSI và VNDirect, không phải nguồn chính thức của sàn. Không có UPCOM. VaR và CAPM cả danh mục ở tờ Rủi ro là phần thêm vào, tính theo cách của nhóm, không có trong file của Hưng.</p>`;
   }
 };
@@ -371,15 +372,30 @@ const dangGo = () => /INPUT|SELECT/.test(document.activeElement?.tagName) && doc
 let doiVe = false; const veLai = () => { if (dangGo()) doiVe = true; else { doiVe = false; ve(true); } };
 document.addEventListener("focusout", () => setTimeout(() => { if (doiVe) veLai(); }, 300));
 let dangLay = false, lanSan = 0, lanSo = 0, chot = "";
+// Phiên gần nhất đã đóng cửa: hôm nay nếu đã qua 15:10, không thì lùi về ngày làm việc trước. lui: lùi thêm mấy phiên
+function phienXong(n, lui = 0) {
+  const d = new Date(n.ngay + "T00:00:00Z"), chu = () => d.toISOString().slice(0, 10), nghi = () => d.getUTCDay() % 6 === 0 || chu() === L.Nghi;
+  if (nghi() || n.gio <= "15:10") lui++;
+  while (lui > 0) { d.setUTCDate(d.getUTCDate() - 1); if (!nghi()) lui--; }
+  while (nghi()) d.setUTCDate(d.getUTCDate() - 1);
+  return chu();
+}
 async function capNhat() {
   if (dangLay || document.hidden) return; dangLay = true;
   let doi = false; const n = nay(), luc = Date.now();
   try {
     if (luc - lanSo > 290000) { lanSo = luc; try { doi = await Song.soLenh(meta); } catch (x) { console.warn("Sổ lệnh:", x.message); } }
-    const sauPhien = n.lam && n.ngay !== L.Nghi && n.gio > "15:10" && n.gio <= "17:00" && chot !== n.ngay && !(meta.ngay_gia === n.ngay && !meta._song);
-    if (dangPhien() || sauPhien) {
-      const ds = luc - lanSan > 290000 || sauPhien ? null : new Set([...meta.lenh, ...KH.ds].map(x => x.ma).concat(S.chon, S.ma));
-      try { const k = await Song.lay(san, meta, n, ds); loiGia = false; if (k.caSan) lanSan = luc; if (sauPhien) chot = n.ngay; } catch (x) { loiGia = true; console.warn("Giá:", x.message); }
+    if (!dangPhien() && chot !== phienXong(n)) {
+      // Ngoài giờ: lấy giá đóng cửa của phiên gần nhất, một lần. Ngày nghỉ lạ không có giá thì lùi tiếp.
+      const dich = phienXong(n), du = () => meta.ngay_gia >= dich && !meta._song && meta.lay_luc.slice(0, 16) >= dich + "T15:10";
+      try {
+        for (let i = 0; !du() && i < 5; i++) { const d = phienXong(n, i); if (d < meta.ngay_gia) break; if (await Song.chot(san, meta, d)) { doi = true; break; } if (d === n.ngay && n.gio < "15:40") throw Error("chưa có giá đóng cửa"); }
+        chot = dich; loiGia = false;
+      } catch (x) { loiGia = true; doi = true; console.warn("Giá đóng cửa:", x.message); }
+    }
+    if (dangPhien()) {
+      const ds = luc - lanSan > 290000 ? null : new Set([...meta.lenh, ...KH.ds].map(x => x.ma).concat(S.chon, S.ma));
+      try { const k = await Song.lay(san, meta, n, ds); loiGia = false; if (k.caSan) lanSan = luc; } catch (x) { loiGia = true; console.warn("Giá:", x.message); }
       doi = true;
     }
   } finally { dangLay = false; }

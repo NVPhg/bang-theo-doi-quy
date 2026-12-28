@@ -88,5 +88,28 @@
     return { moi: true, caSan: !ds };
   }
 
-  goc.Song = { lay, soLenh, docCsv, canCo };
+  // Giá đóng cửa chính thức của một phiên đã xong, có từ khoảng 15:12. Dùng cho buổi tối, cuối tuần và sáng sớm.
+  // Không dùng nến phút lúc này: buổi tối nến đã trừ sẵn cổ tức của ngày hôm sau.
+  // Trả về false nếu ngày đó chưa có giá (chưa ra số, hoặc là ngày nghỉ).
+  async function chot(san, meta, ngay) {
+    const FI = "https://api-finfo.vndirect.com.vn/v4", goc = meta._goc ||= { ngay: meta.ngay_gia, vni: meta.vni.diem };
+    const [P, V] = await Promise.all([tai(`${FI}/stock_prices?q=floor:HOSE~type:STOCK~date:${ngay}&size=1500`), tai(`${FI}/vnmarket_prices?q=code:VNINDEX~date:lte:${ngay}&sort=date:desc&size=2`)]);
+    const theo = new Map((P.data || []).map(x => [x.code, x])), [v, tr] = V.data || [];
+    if (theo.size < 200 || !v || v.date !== ngay) return false;
+    const cu = tr.date > goc.ngay, moi = meta.ngay_gia < ngay || !meta._song;
+    for (const x of san) {
+      const p = theo.get(x.ma); x.cu = p && p.basicPrice ? 0 : 1; if (x.cu) continue;
+      const k = y => Math.round((y || 0) * 1000);
+      if (moi) { x.mau = cu ? x.gia : null; x.quyen = null; if (goc.ngay !== ngay) x.nn = null; }
+      x.tc = k(p.basicPrice); x.tran = k(p.ceilingPrice); x.san = k(p.floorPrice); x.khop = p.nmVolume > 0 ? 1 : 0;
+      x.gia_l = x.khop && p.close ? k(p.close) : x.tc; x.cao = x.khop ? k(p.high) : null; x.thap = x.khop ? k(p.low) : null;
+      x.kl = p.nmVolume || 0; x.gt = (p.nmValue || 0) / 1e9; x.ngay = ngay; x._dong = x.gia_l;
+    }
+    const dem = f => san.filter(x => x.khop && x.ngay === ngay && f(Math.sign(x.gia_l - x.tc))).length;
+    meta._song = true; meta.ngay_gia = ngay; meta.luc_gia = "15:10"; meta.nen_cu = cu && goc.ngay !== ngay; meta.lay_luc = `${ngay}T15:10+07:00`;
+    Object.assign(meta.vni, { diem: v.close, tc: tr.close, luc: meta.lay_luc, tang: dem(d => d > 0), giam: dem(d => d < 0), dung: dem(d => !d), gt: (v.nmValue || 0) / 1e9 });
+    return true;
+  }
+
+  goc.Song = { lay, chot, soLenh, docCsv, canCo };
 })(this);

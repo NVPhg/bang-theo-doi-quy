@@ -121,6 +121,14 @@
     return { ma, tong, rr, n: rr.length, den: dong.at(-1)[0], thieu, beta: ma.reduce((s, x) => s + x.w * x.beta, 0), nguong, va: Math.max(0, -nguong * tong), es: -tb(rr.filter(x => x <= nguong)) * tong, vaRieng: ma.reduce((s, x) => s + x.va, 0), thangXau: Math.min(...thang), cap: cap.sort((a, b) => b[0] - a[0])[0], xau: xau.slice(0, 8) };
   }
 
-  const api = { ruiRo, co, giua, loiSuat, beta, nguong, tinhSan, tinhQuy, congPhien };
+  // Ngày sập: rổ này rơi bao nhiêu lần VN-Index ở các phiên chỉ số giảm từ 5%. Mã chưa niêm yết lúc đó thì coi như rơi bằng VN-Index.
+  function sap(ds, S) {
+    ds = ds.filter(x => x.tien > 0); if (!S || !S.ngay.length || !ds.length) return null;
+    const tong = ds.reduce((s, x) => s + x.tien, 0), lay = (m, i) => S.ma[m]?.[i] ?? null;
+    const ngay = S.ngay.map((n, i) => ({ ngay: n, vni: S.vni[i], x: ds.reduce((s, x) => s + x.tien / tong * (lay(x.ma, i) ?? S.vni[i]), 0) }));
+    return { tong, n: ngay.length, lan: tb(ngay.map(x => x.x)) / tb(ngay.map(x => x.vni)), ngay: [...ngay].sort((a, b) => a.x - b.x), thieu: ds.filter(x => S.ngay.some((_, i) => lay(x.ma, i) === null)).map(x => x.ma) };
+  }
+
+  const api = { sap, ruiRo, co, giua, loiSuat, beta, nguong, tinhSan, tinhQuy, congPhien };
   if (typeof module !== "undefined") module.exports = api; else goc.Tinh = api;
 })(this);
