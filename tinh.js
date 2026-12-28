@@ -71,15 +71,15 @@
   }
 
   // Tờ Danh mục. tay: giá gõ tay theo mã. giaCu: giá trên trang không phải giá lúc này. homNay: YYYY-MM-DD
-  function tinhQuy(lenh, bang, betaCua, L, { tay = {}, giaCu = false, homNay }) {
+  function tinhQuy(lenh, bang, betaCua, L, { tay = {}, giaCu = false, homNay, ngayGia }) {
     const vt = new Map();
     let tien = L.Von;
     for (const x of lenh) {
       const sl = +x.so_luong, gia = +x.gia, phi = +x.phi || 0, gt = sl * gia, chieu = String(x.chieu).toUpperCase().replace("BÁN", "BAN");
       const vao = chieu === "MUA" ? -gt - phi : chieu === "CO-TUC" ? gt : gt - phi, khoa = [x.phan, +x.nhip, x.ma].join("|");
-      if (!vt.has(khoa)) vt.set(khoa, { khoa, ma: x.ma, phan: x.phan, nhip: +x.nhip, ngay: x.ngay, sl: 0, slMua: 0, tienMua: 0, dong: 0 });
+      if (!vt.has(khoa)) vt.set(khoa, { khoa, ma: x.ma, phan: x.phan, nhip: +x.nhip, ngay: x.ngay, sl: 0, slMua: 0, tienMua: 0, slMoi: 0, tienMoi: 0, dong: 0 });
       const v = vt.get(khoa);
-      if (chieu === "MUA") { v.sl += sl; v.slMua += sl; v.tienMua += gt; } else if (chieu === "BAN") v.sl -= sl;
+      if (chieu === "MUA") { v.sl += sl; v.slMua += sl; v.tienMua += gt; if (x.ngay === ngayGia) { v.slMoi += sl; v.tienMoi += gt; } } else if (chieu === "BAN") v.sl -= sl;
       v.dong += vao; tien += vao;
     }
     const ds = [...vt.values()];
@@ -93,7 +93,8 @@
       v.banTu = act ? congPhien(v.ngay, L.Cho_ban, L.Nghi) : null; v.han = act ? L["Han_" + v.nhip] : null;
       v.matThem = v.cat ? Math.min(0, v.sl * v.mua * (1 - L.Lo_that) - v.gt) : 0;
       v.beta = betaCua(v.ma); v.capm = v.beta === null ? null : L.Loi_suat_TP - L.Chenh_vo_no + v.beta * L.ERP;
-      v.homNay = t ? v.sl * ((v.gia || 0) - t.tc) : 0;
+      // Cổ phiếu mua đúng phiên này thì tính từ giá mua, không từ giá tham chiếu
+      v.homNay = t ? (v.sl - v.slMoi) * ((v.gia || 0) - t.tc) + v.slMoi * (v.gia || 0) - v.tienMoi : 0;
       v.bao = !v.sl ? "đã bán" : !act ? "không được bán" : homNay >= v.han ? "HẾT HẠN" : v.gia === null || (v.tay === null && (giaCu || (t && t.n.cu))) ? "GIÁ CŨ"
         : v.gia <= v.cat ? (homNay < v.banTu ? "CẮT, CHỜ NGÀY BÁN" : "CẮT") : v.tay === null && !v.khop ? "CHƯA KHỚP" : v.cach <= L.Gan_cat ? "GẦN CẮT" : "ổn";
     }
