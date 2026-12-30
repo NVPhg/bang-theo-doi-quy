@@ -77,9 +77,10 @@
     for (const x of lenh) {
       const sl = +x.so_luong, gia = +x.gia, phi = +x.phi || 0, gt = sl * gia, chieu = String(x.chieu).toUpperCase().replace("BÁN", "BAN");
       const vao = chieu === "MUA" ? -gt - phi : chieu === "CO-TUC" ? gt : gt - phi, khoa = [x.phan, +x.nhip, x.ma].join("|");
-      if (!vt.has(khoa)) vt.set(khoa, { khoa, ma: x.ma, phan: x.phan, nhip: +x.nhip, ngay: x.ngay, sl: 0, slMua: 0, tienMua: 0, slMoi: 0, tienMoi: 0, dong: 0 });
+      if (!vt.has(khoa)) vt.set(khoa, { khoa, ma: x.ma, phan: x.phan, nhip: +x.nhip, ngay: x.ngay, sl: 0, slMua: 0, tienMua: 0, slMoi: 0, tienMoi: 0, slBanMoi: 0, dongMoi: 0, phiMoi: 0, dong: 0 });
       const v = vt.get(khoa);
-      if (chieu === "MUA") { v.sl += sl; v.slMua += sl; v.tienMua += gt; if (x.ngay === ngayGia) { v.slMoi += sl; v.tienMoi += gt; } } else if (chieu === "BAN") v.sl -= sl;
+      if (chieu === "MUA") { v.sl += sl; v.slMua += sl; v.tienMua += gt; if (x.ngay === ngayGia) { v.slMoi += sl; v.tienMoi += gt; } } else if (chieu === "BAN") { v.sl -= sl; if (x.ngay === ngayGia) v.slBanMoi += sl; }
+      if (x.ngay === ngayGia) { v.dongMoi += vao; v.phiMoi += phi; }
       v.dong += vao; tien += vao;
     }
     const ds = [...vt.values()];
@@ -87,21 +88,21 @@
       const t = bang.theo[v.ma], act = v.phan === "active";
       v.nganh = t ? t.n.nganh : "chưa rõ"; v.tay = co(tay[v.ma]) ? +tay[v.ma] : null;
       v.gia = v.tay ?? (t ? t.gia : null); v.khop = !t || t.n.khop !== 0;
-      v.mua = v.tienMua / v.slMua; v.pct = t && t.tc ? (v.gia || 0) / t.tc - 1 : null;
-      v.gt = v.sl * (v.gia || 0); v.lai = v.sl ? (v.gia || 0) / v.mua - 1 : null; v.laiDong = v.gt + v.dong;
-      v.cat = act && v.sl ? v.mua * (1 - L.Cat_lo) : null; v.cach = v.cat ? (v.gia || 0) / v.cat - 1 : null;
+      v.mua = v.slMua ? v.tienMua / v.slMua : 0; v.pct = t && t.tc ? (v.gia || 0) / t.tc - 1 : null;
+      v.gt = v.sl * (v.gia || 0); v.lai = v.sl > 0 && v.mua ? (v.gia || 0) / v.mua - 1 : null; v.laiDong = v.gt + v.dong;
+      v.cat = act && v.sl > 0 ? v.mua * (1 - L.Cat_lo) : null; v.cach = v.cat ? (v.gia || 0) / v.cat - 1 : null;
       v.banTu = act ? congPhien(v.ngay, L.Cho_ban, L.Nghi) : null; v.han = act ? L["Han_" + v.nhip] : null;
       v.matThem = v.cat ? Math.min(0, v.sl * v.mua * (1 - L.Lo_that) - v.gt) : 0;
       v.beta = betaCua(v.ma); v.capm = v.beta === null ? null : L.Loi_suat_TP - L.Chenh_vo_no + v.beta * L.ERP;
-      // Cổ phiếu mua đúng phiên này thì tính từ giá mua, không từ giá tham chiếu
-      v.homNay = t ? (v.sl - v.slMoi) * ((v.gia || 0) - t.tc) + v.slMoi * (v.gia || 0) - v.tienMoi : 0;
-      v.bao = !v.sl ? "đã bán" : !act ? "không được bán" : homNay >= v.han ? "HẾT HẠN" : v.gia === null || (v.tay === null && (giaCu || (t && t.n.cu))) ? "GIÁ CŨ"
+      // Cổ phiếu mua đúng phiên này thì tính từ giá mua, bán đúng phiên này thì tính tới giá bán, không từ giá tham chiếu
+      v.homNayPhi = t ? v.sl * (v.gia || 0) - (v.sl - v.slMoi + v.slBanMoi) * t.tc + v.dongMoi : 0; v.homNay = v.homNayPhi + v.phiMoi;
+      v.bao = !v.sl ? "đã bán" : v.sl < 0 ? "LỆNH SAI" : !act ? "không được bán" : homNay >= v.han ? "HẾT HẠN" : v.gia === null || (v.tay === null && (giaCu || (t && t.n.cu))) ? "GIÁ CŨ"
         : v.gia <= v.cat ? (homNay < v.banTu ? "CẮT, CHỜ NGÀY BÁN" : "CẮT") : v.tay === null && !v.khop ? "CHƯA KHỚP" : v.cach <= L.Gan_cat ? "GẦN CẮT" : "ổn";
     }
     for (const v of ds) v.cungNganh = v.sl ? new Set(ds.filter(y => y.sl > 0 && y.nganh === v.nganh).map(y => y.ma)).size : null;
     const cong = k => ds.reduce((s, v) => s + v[k], 0), cp = cong("gt"), tong = cp + tien;
     for (const v of ds) v.ty = v.gt / tong;
-    return { ds, cp, tien, tong, lai: tong - L.Von, congLai: cong("laiDong"), matThem: cong("matThem"), homNay: cong("homNay"), neuCat: tong - L.Von + cong("matThem"), conDung: L.Cau_dao + Math.min(0, tong - L.Von) };
+    return { ds, cp, tien, tong, lai: tong - L.Von, congLai: cong("laiDong"), matThem: cong("matThem"), homNay: cong("homNay"), homNayPhi: cong("homNayPhi"), neuCat: tong - L.Von + cong("matThem"), conDung: L.Cau_dao + Math.min(0, tong - L.Von) };
   }
 
   // Rủi ro cả danh mục, cùng cách tính với quy/ro.py: tỷ trọng hôm nay nhân lợi suất từng ngày từ đầu 2024.
